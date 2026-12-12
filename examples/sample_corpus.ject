@@ -1,0 +1,19 @@
+import "../src/lib" as tx
+import "system" as system
+import "io" as io
+
+let args = system.args()
+if len(args) != 2 and len(args) != 3 then
+    print "Usage: ject examples/sample_corpus.ject MODEL.json PROMPT [NEW_TOKENS]"
+    system.exit(2)
+end
+let count = 24
+if len(args) == 3 then
+    count = to_int(args[2])
+    assert(count >= 1 and count <= 128 and to_string(count) == args[2], "new tokens must be an integer from 1 to 128")
+end
+let bundle = io.read_json(args[0])
+assert(bundle.format == "ject-char-decoder-v1", "unknown example checkpoint format")
+let model = tx.deserialize(bundle.model)
+let tokens = tx.encode(args[1], bundle.vocabulary)
+print tx.decode(tx.generate(model, tokens, count), bundle.vocabulary)

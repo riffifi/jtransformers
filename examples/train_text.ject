@@ -1,0 +1,38 @@
+import "../src/lib" as tx
+
+# Train on complete sentences, then evaluate on different subject/verb combinations.
+let training_text = [
+    "the cat naps.\n",
+    "the cat sits.\n",
+    "the dog runs.\n",
+    "the dog naps.\n",
+    "the fox runs.\n",
+    "the fox sits.\n",
+    "the owl hoots.\n",
+    "the owl naps.\n"
+]
+let held_out_text = [
+    "the cat runs.\n",
+    "the dog sits.\n",
+    "the fox naps.\n",
+    "the owl sits.\n"
+]
+let vocab = tx.vocabulary(join(training_text, ""))
+let train_windows = training_text.map(fn(sentence) -> tx.encode(sentence, vocab))
+let eval_windows = held_out_text.map(fn(sentence) -> tx.encode(sentence, vocab))
+let model = tx.create(len(vocab), context=15, width=10, heads=2, layers=1, seed=42)
+let before_train = tx.loss(model, train_windows)
+let before_eval = tx.loss(model, eval_windows)
+
+for _i in 0..110 do
+    tx.train_step(model, train_windows, learning_rate=0.012)
+end
+
+let after_train = tx.loss(model, train_windows)
+let after_eval = tx.loss(model, eval_windows)
+let sample = tx.generate(model, tx.encode("the cat ", vocab), 5)
+print "parameters:", tx.stats(model).parameters
+print "train loss:", before_train, "->", after_train
+print "held-out loss:", before_eval, "->", after_eval
+print "greedy completion:", tx.decode(sample, vocab)
+assert(after_train < before_train and after_eval < before_eval, "expected train and held-out losses to improve")

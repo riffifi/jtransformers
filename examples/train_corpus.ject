@@ -1,0 +1,73 @@
+import "../src/lib" as tx
+import "system" as system
+import "io" as io
+
+fn corpus(path)
+    assert(io.is_file(path), "expected a regular text file: $path")
+    let text = io.read_file(path)
+    assert(len(text) <= 16384, "this example uses at most 16,384 characters per corpus")
+    return text
+end
+
+fn next_batch(windows, start, batch_size)
+    let result = []
+    let i = start
+    while i < len(windows) and len(result) < batch_size do
+        result.push(windows[i])
+        i += 1
+    end
+    return result
+end
+
+fn evaluate(model, windows)
+    let total = 0.0
+    let i = 0
+    while i < len(windows) do
+        let batch = next_batch(windows, i, 8)
+        total += tx.loss(model, batch) * len(batch)
+        i += len(batch)
+    end
+    return total / len(windows)
+end
+
+let args = system.args()
+if len(args) != 3 and len(args) != 4 then
+    print "Usage: ject examples/train_corpus.ject TRAIN.txt HELDOUT.txt NEW_MODEL.json [STEPS]"
+    system.exit(2)
+end
+assert(not io.file_exists(args[2]), "choose a new model filename")
+let steps = 80
+if len(args) == 4 then
+    steps = to_int(args[3])
+    assert(steps >= 1 and steps <= 500 and to_string(steps) == args[3], "steps must be an integer from 1 to 500")
+end
+
+let context = 15
+let train_text = corpus(args[0])
+let heldout_text = corpus(args[1])
+assert(train_text != heldout_text, "held-out text must not be the training corpus")
+let vocab = tx.vocabulary(train_text)
+let training = tx.windows(tx.encode(train_text, vocab), context)
+let evaluation = tx.windows(tx.encode(heldout_text, vocab), context)
+assert(len(training) > 0 and len(evaluation) > 0, "each corpus needs at least 16 characters")
+let model = tx.create(len(vocab), context=context, width=10, heads=2, seed=42)
+let before = evaluate(model, evaluation)
+let cursor = 0
+for _step in 0..steps do
+    let batch = next_batch(training, cursor, 8)
+    tx.train_step(model, batch, learning_rate=0.01)
+    cursor = (cursor + len(batch)) % len(training)
+end
+let after = evaluate(model, evaluation)
+let checkpoint = tx.serialize(model)
+let reloaded = tx.deserialize(checkpoint)
+assert(abs(evaluate(reloaded, evaluation) - after) < 1e-10, "reloaded checkpoint changed evaluation loss")
+io.write_json(args[2], {
+    format: "ject-char-decoder-v1",
+    vocabulary: vocab,
+    model: checkpoint,
+    metrics: {heldout_loss_before: before, heldout_loss_after: after, steps: steps}
+})
+print "Training/held-out windows:", len(training), "/", len(evaluation)
+print "Held-out loss:", before, "->", after
+print "Saved:", args[2]
