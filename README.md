@@ -1,6 +1,16 @@
 # jtransformers 0.1.0
 
-[Download the standalone source, tests, and examples](jtransformers-0.1.0.zip). Unpack the ZIP first and run the commands below from that folder.
+## Install from GitHub
+
+From a Ject 1.0 application directory:
+
+```sh
+ject add jtransformers --git https://github.com/riffifi/jtransformers --branch main
+ject native trust jtransformers
+ject install --locked
+```
+
+Review the native Rust source before trusting it. A Rust toolchain is also required.
 
 A train-from-scratch CPU Transformer library for Ject 1.0. The starter model is a
 real decoder-only language model, not an API client or a Markov generator.
