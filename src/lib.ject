@@ -1,0 +1,63 @@
+import "@native/jtransformers" as native
+import "io" as io
+
+export const VERSION = "0.1.0"
+
+export fn create(vocab_size, context=12, width=8, heads=2, layers=1, seed=1)
+    return native.create(vocab_size, context, width, heads, layers, seed)
+end
+
+export fn stats(model)
+    return native.stats(model)
+end
+
+export fn logits(model, tokens)
+    return native.logits(model, tokens)
+end
+
+export fn loss(model, windows)
+    return native.loss(model, windows)
+end
+
+export fn train_step(model, windows, learning_rate=0.01)
+    return native.train_step(model, windows, learning_rate)
+end
+
+export fn generate(model, prompt, additional=24, temperature=0.0, seed=1)
+    return native.generate(model, prompt, additional, temperature, seed)
+end
+
+export fn serialize(model)
+    return native.serialize(model)
+end
+
+export fn deserialize(checkpoint)
+    return native.deserialize(checkpoint)
+end
+
+export fn save(model, path)
+    return io.write_file(path, serialize(model))
+end
+
+export fn load(path)
+    return deserialize(io.read_file(path))
+end
+
+export fn vocabulary(corpus)
+    return native.vocabulary(corpus)
+end
+
+export fn encode(text, vocabulary)
+    return native.encode(text, vocabulary)
+end
+
+export fn decode(tokens, vocabulary)
+    return native.decode(tokens, vocabulary)
+end
+
+export fn windows(tokens, context, stride=nil)
+    if stride == nil then
+        stride = context
+    end
+    return native.windows(tokens, context, stride)
+end
