@@ -1,0 +1,59 @@
+import "../src/lib" as tx
+
+let vocab = tx.vocabulary("ábáß")
+assert(vocab == ["b", "ß", "á"])
+assert(tx.decode(tx.encode("áßb", vocab), vocab) == "áßb")
+assert(tx.windows([0, 1, 0, 1, 0], 2) == [[0, 1, 0], [0, 1, 0]])
+assert(tx.windows([0, 1, 0, 1], 2, stride=1) == [[0, 1, 0], [1, 0, 1]])
+
+let model = tx.create(3, context=4, width=6, heads=2, layers=2, seed=10)
+assert(tx.stats(model).config.layers == 2)
+assert(tx.stats(model).parameters > 600)
+let prefix = tx.logits(model, [0, 1])
+let full = tx.logits(model, [0, 1, 2, 0])
+assert(prefix == [full[0], full[1]], "future tokens cannot editorialize earlier logits")
+assert(len(full) == 4 and len(full[0]) == 3)
+let training = [[0, 1, 2, 0, 1], [1, 2, 0, 1, 2]]
+let start = tx.loss(model, training)
+for _i in 0..50 do
+    tx.train_step(model, training, learning_rate=0.02)
+end
+assert(tx.loss(model, training) < start * 0.1)
+assert(tx.generate(model, [0, 1], 6) == [0, 1, 2, 0, 1, 2, 0, 1])
+assert(tx.generate(model, [0], 12, temperature=1.5, seed=48) == tx.generate(model, [0], 12, temperature=1.5, seed=48))
+
+let restored = tx.deserialize(tx.serialize(model))
+assert(tx.stats(restored).step == 50)
+assert(tx.logits(restored, [0, 1]) == tx.logits(model, [0, 1]))
+tx.train_step(model, training, learning_rate=0.02)
+tx.train_step(restored, training, learning_rate=0.02)
+assert(tx.serialize(restored) == tx.serialize(model), "checkpoint resumes Adam exactly")
+
+let rejected = 0
+try
+    tx.create(3, width=3, heads=2)
+catch _
+    rejected += 1
+end
+try
+    tx.train_step(model, [[0, 99]])
+catch _
+    rejected += 1
+end
+try
+    tx.deserialize("{\"version\":999}")
+catch _
+    rejected += 1
+end
+try
+    tx.encode("?", vocab)
+catch _
+    rejected += 1
+end
+try
+    tx.logits(model, [0, 1, 2, 0, 1])
+catch _
+    rejected += 1
+end
+assert(rejected == 5)
+assert(tx.stats(model).step == 51, "invalid calls must not change the model")
